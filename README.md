@@ -129,7 +129,7 @@ the repo.
 
 Markdown files can be read with Glow's high-performance pager. Most of the
 keystrokes you know from `less` are the same, but you can press `?` to list
-the hotkeys.
+the hotkeys. Use `--tree` to start the file browser in tree view.
 
 ## The CLI
 
@@ -209,6 +209,8 @@ pager: true
 width: 80
 # show all files, including hidden and ignored.
 all: false
+# show files in a tree view (TUI-mode only)
+tree: false
 # show line numbers (TUI-mode only)
 showLineNumbers: false
 # preserve newlines in the output

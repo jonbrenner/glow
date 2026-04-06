@@ -142,11 +142,13 @@ type stashModel struct {
 	spinner            spinner.Model
 	filterInput        textinput.Model
 	viewState          stashViewState
+	viewMode           stashViewMode
 	filterState        filterState
 	showFullHelp       bool
 	showStatusMessage  bool
 	statusMessage      statusMessage
 	statusMessageTimer *time.Timer
+	tree               stashTreeState
 
 	// Available document sections we can cycle through. We use a slice, rather
 	// than a map, because order is important.
@@ -259,10 +261,13 @@ func (m *stashModel) updatePagination() {
 		stashViewTopPadding -
 		helpHeight -
 		stashViewBottomPadding
+	if m.viewMode == stashViewModeTree {
+		availableHeight--
+	}
 
-	m.paginator().PerPage = max(1, availableHeight/stashViewItemHeight)
+	m.paginator().PerPage = max(1, availableHeight/m.visibleItemHeight())
 
-	if pages := len(m.getVisibleMarkdowns()); pages < 1 {
+	if pages := m.visibleItemCount(); pages < 1 {
 		m.paginator().SetTotalPages(1)
 	} else {
 		m.paginator().SetTotalPages(pages)
@@ -272,15 +277,23 @@ func (m *stashModel) updatePagination() {
 	if m.paginator().Page >= m.paginator().TotalPages-1 {
 		m.paginator().Page = max(0, m.paginator().TotalPages-1)
 	}
+
+	if m.viewMode == stashViewModeTree {
+		m.clampTreeCursor()
+	}
 }
 
 // MarkdownIndex returns the index of the currently selected markdown item.
 func (m stashModel) markdownIndex() int {
-	return m.paginator().Page*m.paginator().PerPage + m.cursor()
+	return m.selectionIndex()
 }
 
 // Return the current selected markdown in the stash.
 func (m stashModel) selectedMarkdown() *markdown {
+	if m.viewMode == stashViewModeTree {
+		return m.selectedTreeMarkdown()
+	}
+
 	i := m.markdownIndex()
 
 	mds := m.getVisibleMarkdowns()
@@ -344,11 +357,11 @@ func (m *stashModel) moveCursorUp() {
 	// Go to previous page
 	m.paginator().PrevPage()
 
-	m.setCursor(m.paginator().ItemsOnPage(len(m.getVisibleMarkdowns())) - 1)
+	m.setCursor(m.paginator().ItemsOnPage(m.visibleItemCount()) - 1)
 }
 
 func (m *stashModel) moveCursorDown() {
-	itemsOnPage := m.paginator().ItemsOnPage(len(m.getVisibleMarkdowns()))
+	itemsOnPage := m.paginator().ItemsOnPage(m.visibleItemCount())
 
 	m.setCursor(m.cursor() + 1)
 	if m.cursor() < itemsOnPage {
@@ -394,6 +407,11 @@ func newStashModel(common *commonModel) stashModel {
 		filterInput: si,
 		serverPage:  1,
 		sections:    s,
+		viewMode:    stashViewModeFlat,
+		tree:        newStashTreeState(),
+	}
+	if common.cfg.Tree {
+		m.viewMode = stashViewModeTree
 	}
 
 	return m
@@ -461,7 +479,7 @@ func (m stashModel) update(msg tea.Msg) (stashModel, tea.Cmd) {
 func (m *stashModel) handleDocumentBrowsing(msg tea.Msg) tea.Cmd {
 	var cmds []tea.Cmd
 
-	numDocs := len(m.getVisibleMarkdowns())
+	numDocs := m.visibleItemCount()
 
 	switch msg := msg.(type) {
 	// Handle keys
@@ -472,6 +490,9 @@ func (m *stashModel) handleDocumentBrowsing(msg tea.Msg) tea.Cmd {
 
 		case "j", "ctrl+j", "down":
 			m.moveCursorDown()
+
+		case "t":
+			m.toggleViewMode()
 
 		// Go to the very start
 		case "home", "g":
@@ -521,7 +542,7 @@ func (m *stashModel) handleDocumentBrowsing(msg tea.Msg) tea.Cmd {
 
 			// In case no file is available
 			if md == nil {
-				return nil
+				break
 			}
 
 			return openEditor(md.localPath, 0)
@@ -534,10 +555,16 @@ func (m *stashModel) handleDocumentBrowsing(msg tea.Msg) tea.Cmd {
 				break
 			}
 
+			if m.toggleSelectedTreeDirectory() {
+				break
+			}
+
 			// Load the document from the server. We'll handle the message
 			// that comes back in the main update function.
 			md := m.selectedMarkdown()
-			cmds = append(cmds, m.openMarkdown(md))
+			if md != nil {
+				cmds = append(cmds, m.openMarkdown(md))
+			}
 
 		// Filter your notes
 		case "/":
@@ -589,7 +616,7 @@ func (m *stashModel) handleDocumentBrowsing(msg tea.Msg) tea.Cmd {
 	}
 
 	// Keep the index in bounds when paginating
-	itemsOnPage := m.paginator().ItemsOnPage(len(m.getVisibleMarkdowns()))
+	itemsOnPage := m.paginator().ItemsOnPage(m.visibleItemCount())
 	if m.cursor() > itemsOnPage-1 {
 		m.setCursor(max(0, itemsOnPage-1))
 	}
@@ -758,7 +785,7 @@ func (m stashModel) headerView() string {
 
 	// Filter results
 	if m.filterState == filtering {
-		if localCount == 0 {
+		if len(m.getVisibleMarkdowns()) == 0 {
 			return grayFg("Nothing found.")
 		}
 		if localCount > 0 {
@@ -796,6 +823,10 @@ func (m stashModel) headerView() string {
 }
 
 func (m stashModel) populatedView() string {
+	if m.viewMode == stashViewModeTree {
+		return m.populatedTreeView()
+	}
+
 	mds := m.getVisibleMarkdowns()
 
 	var b strings.Builder

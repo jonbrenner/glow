@@ -27,6 +27,12 @@ func TestGlowFlags(t *testing.T) {
 				return width == 40
 			},
 		},
+		{
+			args: []string{"--tree"},
+			check: func() bool {
+				return tree
+			},
+		},
 	}
 
 	for _, v := range tt {

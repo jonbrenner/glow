@@ -4,6 +4,7 @@ package ui
 type Config struct {
 	ShowAllFiles     bool
 	ShowLineNumbers  bool
+	Tree             bool
 	Gopath           string `env:"GOPATH"`
 	HomeDir          string `env:"HOME"`
 	GlamourMaxWidth  uint

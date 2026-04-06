@@ -23,6 +23,8 @@ pager: false
 width: 80
 # show all files, including hidden and ignored.
 all: false
+# show files in a tree view (TUI-mode only)
+tree: false
 `
 
 var configCmd = &cobra.Command{

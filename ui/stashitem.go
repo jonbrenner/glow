@@ -47,8 +47,7 @@ func stashItemView(b *strings.Builder, m stashModel, index int, md *markdown) {
 			gutter = dullFuchsiaFg(verticalLine)
 			if m.currentSection().key == filterSection &&
 				m.filterState == filterApplied || singleFilteredItem {
-				s := lipgloss.NewStyle().Foreground(fuchsia)
-				title = styleFilteredText(title, m.filterInput.Value(), s, s.Underline(true))
+				title = selectedFilteredTitle(title, m.filterInput.Value())
 			} else {
 				title = fuchsiaFg(title)
 				icon = fuchsiaFg(icon)
@@ -73,9 +72,7 @@ func stashItemView(b *strings.Builder, m stashModel, index int, md *markdown) {
 			separator = dimBrightGrayFg(separator)
 		} else {
 			icon = greenFg(icon)
-
-			s := lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#1a1a1a", Dark: "#dddddd"})
-			title = styleFilteredText(title, m.filterInput.Value(), s, s.Underline(true))
+			title = defaultFilteredTitle(title, m.filterInput.Value())
 			date = grayFg(date)
 			editedBy = midGrayFg(editedBy)
 			separator = brightGrayFg(separator)
@@ -117,4 +114,14 @@ func styleFilteredText(haystack, needles string, defaultStyle, matchedStyle lipg
 	}
 
 	return b.String()
+}
+
+func selectedFilteredTitle(title, filterValue string) string {
+	s := lipgloss.NewStyle().Foreground(fuchsia)
+	return styleFilteredText(title, filterValue, s, s.Underline(true))
+}
+
+func defaultFilteredTitle(title, filterValue string) string {
+	s := lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#1a1a1a", Dark: "#dddddd"})
+	return styleFilteredText(title, filterValue, s, s.Underline(true))
 }

@@ -109,7 +109,11 @@ func (m stashModel) helpView() (string, int) {
 	)
 
 	if numDocs > 0 && m.showFullHelp {
-		navHelp = []string{"enter", "open", "j/k ↑/↓", "choose"}
+		enterAction := "open"
+		if m.viewMode == stashViewModeTree {
+			enterAction = "open/toggle"
+		}
+		navHelp = []string{"enter", enterAction, "j/k ↑/↓", "choose"}
 	}
 
 	if len(m.sections) > 1 {
@@ -140,6 +144,10 @@ func (m stashModel) helpView() (string, int) {
 
 	if numDocs > 0 {
 		appHelp = append(appHelp, "e", "edit")
+	}
+
+	if m.showFullHelp || m.viewMode == stashViewModeTree {
+		appHelp = append(appHelp, "t", "flat/tree")
 	}
 
 	appHelp = append(appHelp, "q", "quit")
